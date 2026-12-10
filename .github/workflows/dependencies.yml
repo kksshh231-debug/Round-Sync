@@ -1,7 +1,7 @@
 name: "Verify dependency chain"
 on:
+  # Upstream workflow: only run manually in this fork.
   workflow_dispatch:
-  push:
 
 jobs:
   dependency-change-verification:
