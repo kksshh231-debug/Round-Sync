@@ -1,10 +1,8 @@
 name: Android Lint
 
 on:
-  push:
-  pull_request:
-    branches-ignore:
-      - 'master'
+  # Upstream workflow: only run manually in this fork.
+  workflow_dispatch:
 
 jobs:
   checkLint:
