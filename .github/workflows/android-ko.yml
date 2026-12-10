@@ -1,0 +1,81 @@
+name: Android CI (KO custom)
+
+# Builds the Korean (values-ko) custom build of this fork.
+#   - every push to master and manual run: build + upload artifacts
+#   - push of a tag like v2.5.6-ko: additionally publish a GitHub release
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify Korean resources
+        run: python3 ci/verify-ko-strings.py
+
+      - name: Read toolchain versions from project
+        run: |
+          echo "GO_VERSION=$(grep -E '^de\.felixnuesse\.extract\.goVersion=' gradle.properties | cut -d'=' -f2)" >> "$GITHUB_ENV"
+          echo "NDK_VERSION=$(grep -E '^de\.felixnuesse\.extract\.ndkVersion=' gradle.properties | cut -d'=' -f2)" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '${{ env.GO_VERSION }}'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: sdkmanager "ndk;${NDK_VERSION}" "build-tools;34.0.0"
+
+      - name: Build release APKs (oss, signed with ci/roundsync-ko.keystore)
+        run: ./gradlew --no-daemon assembleOssRelease
+
+      - name: Show APK signing certificate
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -1)"
+          APK="$(ls app/build/outputs/apk/oss/release/*-oss-arm64-v8a-release.apk)"
+          echo "APK: $APK"
+          "$APKSIGNER" verify --print-certs -v "$APK"
+
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: roundsync-ko-arm64-v8a
+          path: app/build/outputs/apk/oss/release/*-oss-arm64-v8a-release.apk
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: roundsync-ko-universal
+          path: app/build/outputs/apk/oss/release/*-oss-universal-release.apk
+
+      - name: Publish release (tag pushes only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Round Sync 한국어판 ${GITHUB_REF_NAME}" \
+            --notes-file ci/release-notes-ko.md \
+            app/build/outputs/apk/oss/release/*-oss-arm64-v8a-release.apk \
+            app/build/outputs/apk/oss/release/*-oss-universal-release.apk
