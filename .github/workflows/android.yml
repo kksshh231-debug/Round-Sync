@@ -1,10 +1,8 @@
 name: Android CI
 
 on:
+  # Upstream workflow: only run manually in this fork. The KO build is android-ko.yml.
   workflow_dispatch:
-  push:
-    tags:
-      - '*'
 
 jobs:
   createArtifacts:
