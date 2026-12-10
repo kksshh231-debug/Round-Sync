@@ -42,6 +42,10 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # the runner image's SDK is enough; installing the legacy 'tools'
+          # package (the action's default) fails because it no longer exists
+          packages: 'platform-tools'
 
       - name: Install NDK
         run: sdkmanager "ndk;${NDK_VERSION}" "build-tools;34.0.0"
