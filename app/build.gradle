@@ -2,11 +2,28 @@ apply plugin: 'com.android.application'
 apply plugin: 'kotlin-android'
 apply plugin: 'kotlinx-serialization'
 
+// Fixed signing identity of this fork's custom builds (see ci/make-keystore.py).
+// Keeping the same key for every build is what allows installing a new build as
+// an in-place update of the previous one.
+def koSigning = new Properties()
+def koSigningFile = rootProject.file('ci/signing.properties')
+if (koSigningFile.exists()) {
+    koSigningFile.withInputStream { koSigning.load(it) }
+}
+
 android {
     signingConfigs {
         release {
-            keyAlias 'fdroid'
-            storeFile file('.config/android/roundsync.keystore')
+            if (koSigning.getProperty('storeFile')) {
+                keyAlias koSigning.getProperty('keyAlias')
+                keyPassword koSigning.getProperty('keyPassword')
+                storeFile rootProject.file(koSigning.getProperty('storeFile'))
+                storePassword koSigning.getProperty('storePassword')
+                storeType koSigning.getProperty('storeType', 'PKCS12')
+            } else {
+                keyAlias 'fdroid'
+                storeFile file('.config/android/roundsync.keystore')
+            }
         }
     }
     ndkVersion project.properties['de.felixnuesse.extract.ndkVersion']
@@ -18,7 +35,7 @@ android {
         compileSdk 34
         targetSdkVersion 34
         versionCode 410 // last digit is reserved for ABI, only ever end on 0!
-        versionName '2.5.6'
+        versionName '2.5.6-ko'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "java.lang.String", "CLI", System.getenv('RCX_BUILD_CLI') ? System.getenv('RCX_BUILD_CLI') : "\"c03129b6-b09f-9cb4-8fcd-7f143b8f94ef\""
         buildConfigField "java.lang.String", "VCP_AUTHORITY", "\"" + applicationId + ".vcp\"";
